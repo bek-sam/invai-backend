@@ -13,6 +13,7 @@ import { MOCK_MODEL, tokensToCostCents, tokensToCredits } from "./models";
 import { stripPii, stripPiiDeep } from "./pii";
 import { ASSISTANT_PROMPT, type PromptDef, promptRef } from "./prompts";
 import { anthropicProvider } from "./providers/anthropic";
+import { claudeSubscriptionProvider } from "./providers/claude-subscription";
 import { mockProvider } from "./providers/mock";
 import { openaiProvider } from "./providers/openai";
 import {
@@ -273,7 +274,12 @@ export async function* runAssistant(
   run: AssistantRun,
   onSettle?: (result: { credits: number; model: string; aiJobId: string }) => void,
 ): AsyncGenerator<AssistantStreamEvent, { credits: number; model: string; aiJobId: string }> {
-  const provider = await aiProvider(meta.companyId);
+  // Local demo (AI_PROVIDER=claude-subscription): the assistant, and only the assistant, runs on
+  // this machine's Claude login. Sample workspaces still get the mock.
+  const provider =
+    env.aiSubscription && !(await isSampleWorkspace(meta.companyId))
+      ? claudeSubscriptionProvider
+      : await aiProvider(meta.companyId);
   await assertSpend(meta, provider);
   const outputs: TurnToolOutput[] = [];
   const clean = scrubAssistantRun({ ...run, tools: recordToolOutputs(run.tools, outputs) });

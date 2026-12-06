@@ -113,6 +113,11 @@ const raw = createEnv({
     /** Second AI provider (decision 0021): used only when ANTHROPIC_API_KEY is unset. */
     OPENAI_API_KEY: secret(z.string()),
     /**
+     * Local demo only: `claude-subscription` runs the assistant through the Claude Agent SDK on
+     * this machine's Claude Code login (no API key, no per-token billing). Refused in production.
+     */
+    AI_PROVIDER: z.enum(["auto", "claude-subscription"]).default("auto"),
+    /**
      * Operator token for the internal DLQ/redrive routes (`X-Internal-Token`, api/internal.ts).
      * Never shipped to a browser. Unset turns the routes off (every call 404s); set it wherever an
      * operator needs to list or redrive failed jobs.
@@ -336,6 +341,12 @@ if (aiKeyLockedNotice) {
   );
 }
 
+if (isProd && raw.AI_PROVIDER === "claude-subscription") {
+  throw new Error(
+    "Refusing to start in production: AI_PROVIDER=claude-subscription is for local demos only.",
+  );
+}
+
 /**
  * Keys production needs so no provider silently runs on its mock. Supplier (S&S) keys are not
  * here: supplier credentials are tenant-owned (T-1-3), so there is no platform-wide supplier mock.
@@ -432,6 +443,8 @@ export const env = {
   OPENAI_API_KEY: isTest || aiKeysLocked ? undefined : raw.OPENAI_API_KEY,
   /** INVAI_PAID_AI=1 was in the process environment before .env loaded (decision 0038). */
   paidAi: paidAiRequested,
+  /** The assistant runs on the local Claude subscription (never under test or in production). */
+  aiSubscription: !isTest && !isProd && raw.AI_PROVIDER === "claude-subscription",
   /** A key exists but is ignored because paid AI is off; evals and the scene runner say so. */
   aiKeysLocked: aiKeyLockedNotice,
   FLOOR_TOKEN_SECRET: raw.FLOOR_TOKEN_SECRET ?? raw.BETTER_AUTH_SECRET,
